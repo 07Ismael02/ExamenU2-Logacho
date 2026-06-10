@@ -1,0 +1,107 @@
+services:
+
+  consul-examen:
+    image: hashicorp/consul:latest
+    container_name: examen-consul
+    ports:
+      - "8510:8500"
+    command: agent -dev -client=0.0.0.0
+
+  mysql-examen:
+    image: mysql:8.0
+    container_name: examen-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: mysql123
+    ports:
+      - "3310:3306"
+    volumes:
+      - ./mysql-init:/docker-entrypoint-initdb.d
+
+  logacho-ms-libros:
+    build: ./logacho-ms-libros
+    container_name: examen-logacho-ms-libros
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      - mysql-examen
+      - consul-examen
+
+  logacho-ms-libros-2:
+    build: ./logacho-ms-libros
+    container_name: examen-logacho-ms-libros-2
+    ports:
+      - "8095:8080"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      - mysql-examen
+      - consul-examen
+
+  logacho-ms-reserva:
+    build: ./logacho-ms-reserva
+    container_name: examen-logacho-ms-reserva
+    ports:
+      - "8092:8082"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      - mysql-examen
+      - consul-examen
+
+  logacho-ms-prestamos:
+    build: ./logacho-ms-prestamos
+    container_name: examen-logacho-ms-prestamos
+    ports:
+      - "8093:8083"
+    volumes:
+      - ./central-config:/app/central-config
+    depends_on:
+      - mysql-examen
+      - logacho-ms-libros
+      - consul-examen
+
+  api-gateway:
+    build: ./api.gateway
+    container_name: examen-api-gateway
+    ports:
+      - "8040:8030"
+    depends_on:
+      - consul-examen
+      - logacho-ms-libros
+      - logacho-ms-libros-2
+      - logacho-ms-reserva
+      - logacho-ms-prestamos
+
+  consul-registrator:
+    image: curlimages/curl:latest
+    container_name: examen-consul-registrator
+    depends_on:
+      - consul-examen
+      - logacho-ms-libros
+      - logacho-ms-libros-2
+      - logacho-ms-reserva
+      - logacho-ms-prestamos
+    entrypoint: >
+      sh -c "
+      sleep 40 &&
+
+      curl -X PUT http://consul-examen:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"logacho-ms-libros\",\"ID\":\"logacho-ms-libros-1\",\"Address\":\"logacho-ms-libros\",\"Port\":8080,\"Check\":{\"HTTP\":\"http://logacho-ms-libros:8080/q/health\",\"Interval\":\"10s\"}}' &&
+
+      curl -X PUT http://consul-examen:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"logacho-ms-libros\",\"ID\":\"logacho-ms-libros-2\",\"Address\":\"logacho-ms-libros-2\",\"Port\":8080,\"Check\":{\"HTTP\":\"http://logacho-ms-libros-2:8080/q/health\",\"Interval\":\"10s\"}}' &&
+
+      curl -X PUT http://consul-examen:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"logacho-ms-reserva\",\"ID\":\"logacho-ms-reserva-1\",\"Address\":\"logacho-ms-reserva\",\"Port\":8082,\"Check\":{\"HTTP\":\"http://logacho-ms-reserva:8082/q/health\",\"Interval\":\"10s\"}}' &&
+
+      curl -X PUT http://consul-examen:8500/v1/agent/service/register
+      -H 'Content-Type: application/json'
+      -d '{\"Name\":\"logacho-ms-prestamos\",\"ID\":\"logacho-ms-prestamos-1\",\"Address\":\"logacho-ms-prestamos\",\"Port\":8083,\"Check\":{\"HTTP\":\"http://logacho-ms-prestamos:8083/q/health\",\"Interval\":\"10s\"}}' &&
+
+      echo 'Servicios registrados en Consul correctamente'
+      "

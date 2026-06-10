@@ -1,0 +1,73 @@
+server:
+  port: 8030
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+
+    consul:
+      host: consul-examen
+      port: 8500
+      discovery:
+        enabled: true
+
+    gateway:
+      routes:
+
+        - id: libros
+          uri: lb://logacho-ms-libros
+          predicates:
+            - Path=/api/libros/**
+          filters:
+            - StripPrefix=1
+
+        - id: categorias
+          uri: lb://logacho-ms-libros
+          predicates:
+            - Path=/api/categorias/**
+          filters:
+            - StripPrefix=1
+
+        - id: autores
+          uri: lb://logacho-ms-libros
+          predicates:
+            - Path=/api/autores/**
+          filters:
+            - StripPrefix=1
+
+        - id: prestamos
+          uri: lb://logacho-ms-prestamos
+          predicates:
+            - Path=/api/prestamos/**
+          filters:
+            - StripPrefix=1
+
+        - id: detalle-prestamos
+          uri: lb://logacho-ms-prestamos
+          predicates:
+            - Path=/api/detalle-prestamos/**
+          filters:
+            - StripPrefix=1
+
+        - id: devoluciones
+          uri: lb://logacho-ms-prestamos
+          predicates:
+            - Path=/api/devoluciones/**
+          filters:
+            - StripPrefix=1
+
+        - id: reservas
+          uri: lb://logacho-ms-reserva
+          predicates:
+            - Path=/api/reservas/**
+          filters:
+            - StripPrefix=1
+
+        - id: historial-reservas
+          uri: lb://logacho-ms-reserva
+          predicates:
+            - Path=/api/historial-reservas/**
+          filters:
+            - StripPrefix=1
